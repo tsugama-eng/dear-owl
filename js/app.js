@@ -1260,42 +1260,37 @@ async function runJavascriptAnalysis({ selected, parameters, allSamples, inputGe
     state.bundle.vectorsBySample = vectors;
   }
 
-  try {
+try {
     if (state.cancelled) {
-      throw new Error("Analysis was cancelled before the high-speed Z-test started.");
+      throw new Error("Analysis was cancelled before the high-speed screening engine started.");
     }
 
-    setProgress("Running local Pairwise Z-test (fast screening)");
+    const isLegacyZTest = parameters.fastMethod === "ztest";
+    const methodLabel = isLegacyZTest
+      ? "Pairwise Z-test (legacy log2CPM)"
+      : "Moderated t-test (Empirical Bayes + Median-of-Ratios)";
+    setProgress(`Running local ${methodLabel}`);
     const jsOut = runFastJsEngine(selected, parameters, inputGeneCount);
     const execSec = (performance.now() - startedAt) / 1000;
     const execKey = ["execution", "time", "seconds"].join("_");
     jsOut.summary[execKey] = execSec;
+    jsOut.summary.fast_algorithm = parameters.fastMethod;
     const nl = String.fromCharCode(10);
     return {
       resultRows: jsOut.resultRows,
       summary: jsOut.summary,
       analysisLog: [
         "[JS FAST SCREENING REPORT]",
-        "Pairwise Z-test completed in " + execSec.toFixed(3) + " sec (" + (execSec * 1000).toFixed(1) + " ms).",
-        parameters.preFiltering ? "Pre-filtering: minimum total count " + parameters.minimumCount + " applied." : "Pre-filtering: disabled; all input genes tested.",
+        `${methodLabel} completed in ${execSec.toFixed(3)} sec (${(execSec * 1000).toFixed(1)} ms).`,
+        jsOut.summary.prior_df != null ? `Empirical Bayes prior df (d0): ${jsOut.summary.prior_df}` : "",
+        parameters.preFiltering ? `Pre-filtering: minimum total count ${parameters.minimumCount} applied.` : "Pre-filtering: disabled; all input genes tested.",
         "Benjamini-Hochberg FDR adjustment applied."
-      ].join(nl),
+      ].filter(Boolean).join(nl),
       normalizedCsv: "",
       normalizedBoxplot: null,
       plotData: {},
       sizeFactors: null,
-      runtimeSummary: { channelType: "Native JavaScript Z-test" }
-    };
-
-    return {
-      resultRows: jsOut.resultRows,
-      summary: jsOut.summary,
-      analysisLog: `[JS FAST ENGINE REPORT]\nCalculations ran successfully in millisecond metrics.\n${parameters.preFiltering ? `Pre-filtering: minimum total count ${parameters.minimumCount} applied.` : "Pre-filtering: disabled; all input genes tested."}\nBenjamini-Hochberg FDR adjustment applied.`,
-      normalizedCsv: "",
-      normalizedBoxplot: null,
-      plotData: {},
-      sizeFactors: null,
-      runtimeSummary: { channelType: "Native JavaScript Z-test" }
+      runtimeSummary: { channelType: `Native JavaScript: ${methodLabel}` }
     };
   } finally {
     if (state.mode === "gexa") {
@@ -1746,8 +1741,11 @@ async function runSelectedAnalysis(engine) {
   }
 
   if (el.runtimeStatus) {
+    const fastLabel = state.fastMethod === "ztest"
+      ? "Pairwise Z-test (legacy fast screening)"
+      : "Moderated t-test (EB, fast screening)";
     el.runtimeStatus.textContent = engine === ANALYSIS_ENGINES.ZTEST
-      ? `App ${APP_CONFIG.appVersion} | Engine: Pairwise Z-test (fast screening)`
+      ? `App ${APP_CONFIG.appVersion} | Engine: ${fastLabel}`
       : `App ${APP_CONFIG.appVersion} | Engine: R / DESeq2`;
   }
 
@@ -1810,8 +1808,10 @@ async function initializeApp() {
     "sfType",
     "cooksCutoff",
     "testType",
+    "fastMethodToggle",
     "runDeseq2Button",
     "runZTestButton",
+    "runFastEngineLabel",
     "cancelButton",
     "progressStatus",
     "runtimeStatus",
@@ -1971,6 +1971,33 @@ async function initializeApp() {
     window.location.reload();
   });
 
+  function setFastMethod(method) {
+    state.fastMethod = method === "ztest" ? "ztest" : "moderated_t";
+    if (el.fastMethodToggle) {
+      for (const btn of el.fastMethodToggle.querySelectorAll("[data-fast-method]")) {
+        const active = btn.dataset.fastMethod === state.fastMethod;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    }
+    if (el.runFastEngineLabel) {
+      el.runFastEngineLabel.textContent = state.fastMethod === "ztest"
+        ? "Pairwise Z-test (legacy fast screening)"
+        : "Moderated t-test (EB, fast screening)";
+    }
+  }
+
+  if (el.fastMethodToggle) {
+    el.fastMethodToggle.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-fast-method]");
+      if (!button || state.analysisActive) {
+        return;
+      }
+      setFastMethod(button.dataset.fastMethod);
+    });
+    setFastMethod("moderated_t");
+  }
+  
   el.datasetSelect.disabled = true;
   setLocalAnalysisStatus("Starting local analysis storage...");
   const offlineSupportPromise = initializeOfflineSupport().then(
