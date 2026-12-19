@@ -1,4 +1,4 @@
-import { runPairwiseZTest } from "./fast-ztest.js?v=20260810-shared-prefilter";
+import { runPairwiseZTest } from "./fast-ztest.js?v=20261219-fast-eb";
 import { buildDirectionMatrix } from "./intersections.js";
 
 export function runMultiGroupFastAnalysis({
@@ -12,6 +12,7 @@ export function runMultiGroupFastAnalysis({
   const startedAt = performance.now();
   const byGroupId = new Map(groups.map((group) => [group.id, group]));
   const contrastResults = [];
+  const isLegacyZTest = parameters?.fastMethod === "ztest";
 
   for (const contrast of contrasts) {
     const numerator = byGroupId.get(contrast.numeratorId);
@@ -41,6 +42,10 @@ export function runMultiGroupFastAnalysis({
     });
   }
 
+  const methodTitle = isLegacyZTest
+    ? "Pairwise Z-test (legacy log2CPM)"
+    : "Moderated t-test (Empirical Bayes + Median-of-Ratios)";
+
   return {
     mode: "multi_group",
     engine: "javascript",
@@ -57,17 +62,17 @@ export function runMultiGroupFastAnalysis({
     normalizedBoxplot: null,
     plotData: {},
     sizeFactors: null,
-    runtimeSummary: { channelType: "Native JavaScript Z-test" },
+    runtimeSummary: { channelType: `Native JavaScript: ${methodTitle}` },
     summary: {
       input_genes: inputGeneCount,
       contrast_count: contrastResults.length,
+      fast_algorithm: isLegacyZTest ? "ztest" : "moderated_t",
       execution_time_seconds: (performance.now() - startedAt) / 1000
     },
     analysisLog: [
       "[JS FAST SCREENING REPORT]",
-      "Pairwise Z-test (for fast screening) completed.",
+      `Algorithm: ${methodTitle}.`,
       `Contrasts: ${contrastResults.length}`,
-      `Execution time: ${((performance.now() - startedAt) / 1000).toFixed(3)} sec`,
       parameters.preFiltering
         ? `Pre-filtering: minimum total count ${parameters.minimumCount} applied.`
         : "Pre-filtering: disabled; all input genes tested.",
