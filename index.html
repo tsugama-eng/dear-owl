@@ -265,6 +265,20 @@
             <option value="LRT">LRT</option>
           </select>
         </label>
+        <div class="parameter-with-help fast-only-param">
+          <span class="parameter-group-label">Fast screening algorithm (JS engine)</span>
+          <div id="fastMethodToggle" class="segmented-toggle" role="group" aria-label="Fast screening algorithm">
+            <button type="button" class="toggle-option is-active" data-fast-method="moderated_t" aria-pressed="true">
+              Moderated t-test (EB)
+            </button>
+            <button type="button" class="toggle-option" data-fast-method="ztest" aria-pressed="false">
+              Pairwise Z-test (legacy)
+            </button>
+          </div>
+          <p id="fastMethodHelp" class="parameter-help">
+            Moderated t-test uses DESeq2-style median-of-ratios normalization and Empirical Bayes variance shrinkage across genes (recommended). Switch to Pairwise Z-test for legacy log2CPM Z-screening.
+          </p>
+        </div>
       </div>
     </section>
 
@@ -314,7 +328,7 @@
           </button>
           <button id="runZTestButton" type="button" disabled>
             <span class="run-button-title">Run DEG analysis</span>
-            <span class="run-button-engine">Pairwise Z-test (for fast screening)</span>
+            <span id="runFastEngineLabel" class="run-button-engine">Moderated t-test (EB, fast screening)</span>
           </button>
         </div>
         <button id="cancelButton" type="button" disabled>Stop analysis</button>
