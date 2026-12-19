@@ -1,4 +1,4 @@
-const CACHE_VERSION = "20260826-staged-pairwise-1";
+const CACHE_VERSION = "20261219-fast-eb-1";
 const CACHE_PREFIX = "dear-owl-local-";
 const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
@@ -154,13 +154,46 @@ async function datasetCatalogResponse(request) {
   }
 }
 
+function isAppCodeUrl(url) {
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scopePath)) {
+    return false;
+  }
+  const relPath = url.pathname.slice(scopePath.length);
+  return relPath === "" ||
+    relPath.endsWith(".html") ||
+    relPath.startsWith("css/") ||
+    relPath.startsWith("js/");
+}
+
+async function networkFirstResponse(request) {
+  if (await networkIsLocked()) {
+    return await cacheFirst(request);
+  }
+
+  try {
+    const response = await fetch(request, { cache: "no-store" });
+    if (cacheable(response)) {
+      cacheNetworkResponse(request, response);
+      return response;
+    }
+    return await matchCached(request) ||
+      await caches.match(request, { ignoreSearch: true }) ||
+      response;
+  } catch (error) {
+    return await matchCached(request) ||
+      await caches.match(request, { ignoreSearch: true }) ||
+      Promise.reject(error);
+  }
+}
+
 async function navigationResponse(request) {
   if (await networkIsLocked()) {
     return await cacheFirst(request);
   }
 
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "no-store" });
     cacheNetworkResponse(request, response);
     return response;
   } catch (error) {
@@ -228,7 +261,9 @@ self.addEventListener("fetch", (event) => {
       ? navigationResponse(request)
       : isDatasetCatalogUrl(url)
         ? datasetCatalogResponse(request)
-        : cacheFirst(request);
+        : isAppCodeUrl(url)
+          ? networkFirstResponse(request)
+          : cacheFirst(request);
   event.respondWith(responsePromise);
   event.waitUntil((async () => {
     try {
