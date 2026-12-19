@@ -1,5 +1,5 @@
-const SERVICE_WORKER_VERSION = "20260826-staged-pairwise-1";
-const APP_VERSION = "20260826-staged-pairwise";
+const SERVICE_WORKER_VERSION = "20261219-fast-eb-1";
+const APP_VERSION = "20261219-fast-eb";
 const RELOAD_KEY = `dear-owl-worker-reload-${SERVICE_WORKER_VERSION}`;
 
 function waitForWorkerActivation(worker) {
