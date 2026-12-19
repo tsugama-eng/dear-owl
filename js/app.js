@@ -19,12 +19,12 @@ import {
   buildBinaryCountMatrixFromVectors,
   runDeseqAnalysis
 } from "./deseq-runner.js?v=20260826-staged-pairwise";
-import { runPairwiseZTest } from "./fast-ztest.js?v=20260810-shared-prefilter";
+import { runPairwiseZTest } from "./fast-ztest.js?v=20261219-fast-eb";
 import {
   buildGroupedColDataCsv,
   MultiGroupController
 } from "./multi-group-controller.js?v=20260810-button-engine";
-import { runMultiGroupFastAnalysis } from "./multi-group-fast-runner.js?v=20260810-shared-prefilter";
+import { runMultiGroupFastAnalysis } from "./multi-group-fast-runner.js?v=20261219-fast-eb";
 import { runMultiGroupDeseqAnalysis } from "./multi-group-runner.js?v=20260826-staged-pairwise";
 import {
   addGroupedTpmAndAnnotations,
@@ -83,7 +83,8 @@ const state = {
   offlineReadySources: new WeakSet(),
   offlinePreparingSource: null,
   offlinePreparationId: 0,
-  offlineStorage: null
+  offlineStorage: null,
+  fastMethod: "moderated_t"
 };
 
 const el = {};
@@ -541,7 +542,10 @@ function readParameters(engine = ANALYSIS_ENGINES.DESEQ2) {
   };
 
   if (engine === ANALYSIS_ENGINES.ZTEST) {
-    return commonParameters;
+    return {
+      ...commonParameters,
+      fastMethod: state.fastMethod
+    };
   }
 
   return {
