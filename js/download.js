@@ -40,7 +40,10 @@ function resultColumns(rows) {
   }
 
   return columns.filter((column) =>
-    rows.some((row) => Object.prototype.hasOwnProperty.call(row, column))
+    rows.some((row) => {
+      const value = row[column];
+      return value !== undefined && value !== null && value !== "";
+    })
   );
 }
 
